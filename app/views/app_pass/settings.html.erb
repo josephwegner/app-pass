@@ -1,0 +1,68 @@
+<% content_for :title, "Settings" %>
+<% settings = AppPass.config %>
+<% platform_status = @platform_health&.fetch("status", nil) || "unknown" %>
+<% slack_status = @slack_health&.fetch("status", nil) || "unknown" %>
+<% expiration = settings.token_expires_at %>
+<section class="ap-page-head">
+  <div><p class="ap-context"><%= icon("team-16") %> <%= settings.team %></p><h1>Settings</h1><p class="ap-intro">Check integrations and manage emergency access controls.</p></div>
+</section>
+<% if expiration && expiration <= Time.current %>
+  <div class="ap-notice ap-notice--error" role="alert"><%= icon("warning-ring-16") %><strong>Heroku service authorization expired. Activation is blocked until it is rotated.</strong></div>
+<% elsif expiration && expiration <= 7.days.from_now %>
+  <div class="ap-notice ap-notice--warning"><%= icon("warning-ring-16") %><span>Heroku service authorization expires soon.</span></div>
+<% end %>
+<div class="ap-detail-grid ap-detail-grid--equal">
+  <div>
+    <section class="ap-panel" aria-labelledby="integration-health">
+      <div class="ap-panel-head"><h2 id="integration-health">Integration health</h2></div>
+      <div class="ap-panel-body">
+        <dl class="ap-facts">
+          <div><dt>Heroku authorization</dt><dd><%= status_badge(platform_status, label: platform_status.humanize) %></dd></div>
+          <div><dt>Last successful API call</dt><dd><%= absolute_time(@last_platform_success) %></dd></div>
+          <div><dt>Authorization expiration</dt><dd><%= absolute_time(expiration) %></dd></div>
+          <div><dt>Slack</dt><dd><%= status_badge(slack_status, label: slack_status.humanize) %> <%= settings.slack_channel.presence %></dd></div>
+          <div><dt>Worker heartbeat</dt><dd><%= absolute_time(@worker_heartbeat) %></dd></div>
+        </dl>
+      </div>
+    </section>
+    <section class="ap-panel" aria-labelledby="configuration">
+      <div class="ap-panel-head"><h2 id="configuration">Team configuration</h2></div>
+      <div class="ap-panel-body">
+        <dl class="ap-facts">
+          <div><dt>Managed team</dt><dd class="ap-mono"><%= settings.team %></dd></div>
+          <div><dt>AppPass app ID</dt><dd class="ap-mono"><%= settings.protected_app_id %></dd></div>
+          <div><dt>Protected apps</dt><dd><ul class="ap-inline-list"><% Array(@protected_apps).each do |app| %><li class="ap-mono"><%= app.name %> <span class="ap-app-meta"><%= app.heroku_id %></span></li><% end %></ul></dd></div>
+          <div><dt>Approvers</dt><dd><%= Array(settings.approver_emails).join(", ") %></dd></div>
+          <div><dt>Administrators</dt><dd><%= Array(settings.admin_emails).join(", ") %></dd></div>
+          <div><dt>Allowed durations</dt><dd><%= settings.allowed_durations.map { |seconds| duration_label(seconds) }.join(", ") %></dd></div>
+        </dl>
+      </div>
+    </section>
+  </div>
+  <div>
+    <section class="ap-panel" aria-labelledby="request-controls">
+      <div class="ap-panel-head"><h2 id="request-controls">New requests</h2><%= status_badge(@requests_enabled ? "active" : "no_request", label: @requests_enabled ? "Enabled" : "Disabled") %></div>
+      <div class="ap-panel-body">
+        <p class="ap-field-hint">Pausing submissions leaves pending requests and existing grants in place. Revocation continues as scheduled.</p>
+        <%= form_with url: requests_enabled_path, method: :post do %>
+          <%= hidden_field_tag :enabled, @requests_enabled ? "0" : "1" %>
+          <%= action_button @requests_enabled ? "Disable new requests" : "Enable new requests", "settings-16" %>
+        <% end %>
+      </div>
+    </section>
+    <section class="ap-panel ap-panel--danger" aria-labelledby="emergency-actions">
+      <div class="ap-panel-head"><h2 id="emergency-actions">Emergency revocation</h2></div>
+      <div class="ap-panel-body">
+        <p class="ap-field-hint">Revoke every AppPass grant. Heroku permissions outside those grants stay in place.</p>
+        <%= form_with url: revoke_all_path, method: :post, class: "ap-form ap-form--compact" do |form| %>
+          <label class="ap-field"><span>Type <code>REVOKE ALL ACCESS</code> to confirm</span><%= form.text_field :confirmation, required: true, autocomplete: "off", spellcheck: false %></label>
+          <%= action_button "Revoke all access", "warning-ring-16", style: "danger" %>
+        <% end %>
+      </div>
+    </section>
+    <section class="ap-panel" aria-labelledby="permission-changes">
+      <div class="ap-panel-head"><h2 id="permission-changes">Permanent permission changes</h2></div>
+      <div class="ap-panel-body"><p class="ap-field-hint">At revocation, AppPass removes the permissions it added. To make one of those permissions permanent, revoke the grant first and then assign the permission in Heroku.</p></div>
+    </section>
+  </div>
+</div>

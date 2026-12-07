@@ -1,0 +1,135 @@
+<% content_for :title, "Request details" %>
+<% item = @request %>
+<% pending = item.status == "pending" %>
+<% extension = item.kind == "extension" %>
+<% own_request = item.requester_id == current_user.id %>
+<% approval_view = current_user.approver? || current_user.admin? %>
+<% manage = item.requested_permissions.include?("manage") %>
+<% permissions = Array(@current_permissions) %>
+<% can_review = pending && approval_view && !own_request %>
+<% can_cancel = pending && (own_request || current_user.admin?) %>
+
+<div class="ap-back"><%= action_link approval_view && !own_request ? "Back to approvals" : "Back to my access", approval_view && !own_request ? approvals_path : my_access_path, "nav-back-16", style: "text" %></div>
+<section class="ap-page-head">
+  <div>
+    <p class="ap-context"><%= icon("apps-16") %> <%= extension ? "Extension request" : "Access request" %></p>
+    <h1 class="ap-wrap"><%= item.team_app.name %></h1>
+    <p class="ap-intro">Submitted <%= absolute_time(item.created_at) %></p>
+  </div>
+  <%= status_badge(item.status) %>
+</section>
+
+<div class="ap-detail-grid">
+  <div>
+    <section class="ap-panel" aria-labelledby="request-summary">
+      <div class="ap-panel-head"><h2 id="request-summary">Request summary</h2></div>
+      <div class="ap-panel-body">
+        <dl class="ap-facts">
+          <div><dt>Requester</dt><dd><%= item.requester.name.presence || item.requester.email %><% if item.requester.name.present? %><span class="ap-app-meta"><%= item.requester.email %></span><% end %></dd></div>
+          <div><dt>Permissions</dt><dd><%= permission_badges(item.requested_permissions) %></dd></div>
+          <% if can_review && !extension && !@current_permissions.nil? %>
+            <div><dt>Current permissions</dt><dd><%= permissions.present? ? permission_badges(permissions) : "None" %></dd></div>
+            <div><dt>Permissions to add</dt><dd><%= (item.requested_permissions - permissions).present? ? permission_badges(item.requested_permissions - permissions) : "None. The requester already has these permissions." %></dd></div>
+          <% end %>
+          <div><dt>Requested <%= extension ? "extension" : "duration" %></dt><dd><%= duration_label(item.requested_duration_seconds) %></dd></div>
+          <% if extension && item.parent_grant %><div><dt>Current deadline</dt><dd><%= absolute_time(item.parent_grant.expires_at) %></dd></div><% end %>
+          <% if item.approved_duration_seconds %><div><dt>Approved duration</dt><dd><%= duration_label(item.approved_duration_seconds) %></dd></div><% end %>
+          <% if item.approver %><div><dt>Decision by</dt><dd><%= item.approver.email %> <span class="ap-app-meta"><%= absolute_time(item.decided_at) %></span></dd></div><% end %>
+          <div><dt>Reason</dt><dd class="ap-wrap ap-plain-text"><%= item.reason %></dd></div>
+          <% if item.reference.present? %><div><dt>Reference</dt><dd class="ap-mono ap-wrap"><%= item.reference %></dd></div><% end %>
+          <% if item.decision_reason.present? %><div><dt>Decision note</dt><dd class="ap-wrap"><%= item.decision_reason %></dd></div><% end %>
+        </dl>
+      </div>
+    </section>
+
+    <section class="ap-panel" aria-labelledby="permission-capabilities">
+      <div class="ap-panel-head"><h2 id="permission-capabilities">Permission capabilities</h2></div>
+      <div class="ap-panel-body">
+        <%= render "permission_cards", requested_permissions: item.requested_permissions, current_permissions: permissions, selectable: false %>
+        <%= render "manage_warning" if manage %>
+      </div>
+    </section>
+
+    <% if @grant && @grant.status != "no_change" %>
+      <section class="ap-panel" aria-labelledby="grant-heading">
+        <div class="ap-panel-head"><h2 id="grant-heading">Temporary grant</h2></div>
+        <div class="ap-panel-body"><%= render "grant", grant: @grant, hide_request_link: true %></div>
+      </section>
+    <% end %>
+
+    <section class="ap-panel" aria-labelledby="timeline">
+      <div class="ap-panel-head"><h2 id="timeline">Audit timeline</h2></div>
+      <%= render "timeline", events: @audit_events %>
+    </section>
+  </div>
+
+  <aside>
+    <% if can_review || can_cancel %>
+      <section class="ap-panel" aria-labelledby="actions">
+        <div class="ap-panel-head"><h2 id="actions"><%= can_review ? "Review request" : "Request actions" %></h2></div>
+        <div class="ap-panel-body">
+          <% if approval_view && own_request %>
+            <p class="ap-field-hint">Another approver must review your request.</p>
+          <% end %>
+          <% if can_review %>
+            <% if !extension && @current_permissions.nil? %>
+              <div class="ap-notice ap-notice--warning"><%= icon("warning-ring-16") %><span>Current permissions are unavailable. Refresh this page before approving.</span></div>
+            <% end %>
+            <%= form_with url: decide_request_path(item), method: :post, class: "ap-form ap-form--compact" do |form| %>
+              <%= hidden_field_tag :decision, "approve" %>
+              <label class="ap-field">
+                <span>Approved <%= extension ? "extension" : "duration" %></span>
+                <% requested = item.requested_duration_seconds %>
+                <% durations = (AppPass.config.allowed_durations + [requested / 2, requested]).select { |seconds| seconds.between?(60, requested) }.uniq.sort %>
+                <%= form.select :duration, options_for_select(durations.map { |seconds| [seconds == requested ? "#{duration_label(seconds)} (requested)" : "#{duration_label(seconds)} (shorter)", seconds] }, requested) %>
+              </label>
+              <% if manage %>
+                <label class="ap-checkbox ap-checkbox--warning">
+                  <%= check_box_tag :acknowledge_manage, "1", false, required: true %>
+                  <span>I understand that Manage includes destructive actions and permission changes.</span>
+                </label>
+              <% end %>
+              <%= action_button "Approve", "check-16", style: "primary", disabled: !extension && @current_permissions.nil? %>
+            <% end %>
+            <details class="ap-action-details ap-action-details--danger">
+              <summary>Deny request</summary>
+              <%= form_with url: decide_request_path(item), method: :post, class: "ap-form ap-form--compact" do |form| %>
+                <%= hidden_field_tag :decision, "deny" %>
+                <label class="ap-field"><span>Denial reason</span><%= form.text_area :reason, required: true, maxlength: 500, rows: 3 %></label>
+                <%= action_button "Confirm denial", style: "danger" %>
+              <% end %>
+            </details>
+          <% end %>
+          <% if can_cancel %>
+            <details class="ap-action-details">
+              <summary>Cancel request</summary>
+              <%= form_with url: cancel_request_path(item), method: :post, class: "ap-form ap-form--compact" do %>
+                <p class="ap-field-hint">A cancelled request can no longer be approved.</p>
+                <%= action_button "Confirm cancellation", style: "danger" %>
+              <% end %>
+            </details>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+    <% if approval_view && !own_request %>
+      <section class="ap-panel" aria-labelledby="requester-history">
+        <div class="ap-panel-head"><h2 id="requester-history">Requester history</h2></div>
+        <div class="ap-panel-body">
+          <h3 class="ap-subhead">Recent requests</h3>
+          <% if @recent_requests.present? %>
+            <ul class="ap-side-list">
+              <% @recent_requests.each do |recent| %><li><%= link_to recent.team_app.name, request_path(recent), class: "ap-mono" %> <%= status_badge(recent.status) %></li><% end %>
+            </ul>
+          <% else %><p class="ap-muted">No recent requests.</p><% end %>
+          <h3 class="ap-subhead">Active grants</h3>
+          <% if @active_grants.present? %>
+            <ul class="ap-side-list">
+              <% @active_grants.each do |grant| %><li><%= link_to grant.team_app.name, request_path(grant.access_request), class: "ap-mono" %> <%= status_badge(grant.status) %></li><% end %>
+            </ul>
+          <% else %><p class="ap-muted">No active grants.</p><% end %>
+        </div>
+      </section>
+    <% end %>
+  </aside>
+</div>

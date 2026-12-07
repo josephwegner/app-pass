@@ -1,0 +1,7 @@
+<% content_for :title, "AppPass unavailable" %>
+<section class="ap-panel ap-error-page">
+  <span class="ap-empty-icon"><%= icon("warning-ring-16") %></span>
+  <h1>AppPass is temporarily unavailable</h1>
+  <p><%= @unavailable_message.presence || "AppPass couldn’t verify the team with Heroku. Try again shortly." %></p>
+  <%= action_link "Try again", apps_path, "sync-16" %>
+</section>

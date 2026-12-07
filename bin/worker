@@ -1,0 +1,16 @@
+#!/usr/bin/env ruby
+
+require_relative "../config/environment"
+
+stopping = false
+%w[INT TERM].each { |signal| Signal.trap(signal) { stopping = true } }
+worker = AppPass::Worker.new
+
+until stopping
+  begin
+    Rails.application.executor.wrap { worker.tick }
+  rescue StandardError => error
+    Rails.logger.error("AppPass worker tick failed (#{error.class.name})")
+  end
+  sleep 2 unless stopping
+end

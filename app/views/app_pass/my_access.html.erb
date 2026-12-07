@@ -1,0 +1,39 @@
+<% content_for :title, "My Access" %>
+<section class="ap-page-head">
+  <div><p class="ap-context"><%= icon("team-16") %> <%= AppPass.config.team %></p><h1>My Access</h1><p class="ap-intro">Track your requests and see when temporary access ends.</p></div>
+  <%= action_link "Browse apps", apps_path, "apps-16", style: "primary" %>
+</section>
+<section class="ap-panel" aria-labelledby="active-access">
+  <div class="ap-panel-head"><h2 id="active-access">Active access</h2></div>
+  <% if @active_grants.present? %>
+    <div class="ap-grant-list"><% @active_grants.each do |grant| %><%= render "grant", grant: grant %><% end %></div>
+  <% else %>
+    <%= render "empty", icon_name: "time-16", heading: "No active grants", message: "Approved access will appear here after Heroku verifies the permissions." %>
+  <% end %>
+</section>
+<% pending = Array(@pending_requests) %>
+<%= render "request_list", section_id: "pending-requests", heading: "Pending requests", requests: pending.reject { |item| item.kind == "extension" }, empty_heading: "No pending requests" %>
+<%= render "request_list", section_id: "extensions", heading: "Extension requests", requests: pending.select { |item| item.kind == "extension" }, empty_heading: "No pending extensions" %>
+<%= render "request_list", section_id: "recent-history", heading: "Recent history", requests: @recent_requests, empty_heading: "No completed requests" %>
+<% if @notifications.present? %>
+  <section class="ap-panel" aria-labelledby="notifications">
+    <div class="ap-panel-head"><h2 id="notifications">Notifications</h2></div>
+    <ul class="ap-notifications">
+      <% @notifications.each do |notification| %>
+        <li>
+          <%= icon(notification.event_type == "expiration_warning" ? "time-16" : "info-ring-16") %>
+          <div><p class="ap-wrap"><%= notification.text %></p><small class="ap-app-meta"><%= absolute_time(notification.created_at) %></small></div>
+          <% if notification.access_request_id %>
+            <div class="ap-actions">
+              <%= action_link "View request", request_path(notification.access_request_id), "direction-right-16" %>
+              <% if notification.event_type == "expiration_warning" && notification.access_grant_id %>
+                <%= action_link "Request extension", request_path(notification.access_request_id, anchor: "extend-grant-#{notification.access_grant_id}"), style: "text" %>
+                <%= action_link "Revoke access", request_path(notification.access_request_id, anchor: "revoke-grant-#{notification.access_grant_id}"), style: "text" %>
+              <% end %>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

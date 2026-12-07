@@ -1,0 +1,35 @@
+<% content_for :title, "Sign in" %>
+<section class="ap-login">
+  <div class="ap-login-content">
+    <p class="ap-context"><%= icon("team-16") %> <%= AppPass.config.team %></p>
+    <h1>Temporary access for Heroku apps</h1>
+    <p class="ap-intro">Request the permissions you need for a specific app. A teammate reviews the request, and access is removed automatically when your time is up.</p>
+    <% if AppPass.config.demo? %>
+      <div class="ap-demo">
+        <h2>Local demo</h2>
+        <p>Choose a role to try the approval flow.</p>
+        <div class="ap-actions">
+          <%= form_with url: demo_login_path, method: :post do %>
+            <%= hidden_field_tag :role, "requester" %>
+            <%= action_button "Sign in as requester", "user-16", style: "primary" %>
+          <% end %>
+          <%= form_with url: demo_login_path, method: :post do %>
+            <%= hidden_field_tag :role, "approver" %>
+            <%= action_button "Sign in as approver", "check-16" %>
+          <% end %>
+        </div>
+      </div>
+    <% else %>
+      <form method="post" action="/auth/heroku">
+        <input type="hidden" name="authenticity_token" value="<%= @bouncer_csrf %>">
+        <%= action_button "Sign in with Heroku", "direction-right-16", style: "primary" %>
+      </form>
+    <% end %>
+    <a class="ap-help-link" href="<%= AppPass.config.support_url %>">Access help <%= icon("open-16") %></a>
+  </div>
+  <div class="ap-login-process" aria-label="How access works">
+    <div><span class="ap-step-icon"><%= icon("apps-16") %></span><span><strong>Request access</strong><small>Choose an app, permissions, and duration.</small></span></div>
+    <div><span class="ap-step-icon"><%= icon("check-16") %></span><span><strong>Get approval</strong><small>A teammate reviews the request.</small></span></div>
+    <div><span class="ap-step-icon"><%= icon("time-16") %></span><span><strong>Access expires</strong><small>AppPass removes and verifies the temporary permissions.</small></span></div>
+  </div>
+</section>

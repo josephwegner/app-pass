@@ -1,0 +1,109 @@
+<% content_for :title, "Apps" %>
+<section class="ap-page-head">
+  <div>
+    <p class="ap-context"><%= icon("team-16") %> <%= AppPass.config.team %></p>
+    <h1>Apps</h1>
+    <p class="ap-intro">Find a Heroku app and request temporary access for the work at hand.</p>
+  </div>
+</section>
+
+<% if @platform_health&.dig("status") == "unauthorized" %>
+  <div class="ap-notice ap-notice--error" role="alert"><%= icon("warning-ring-16") %><span>Heroku service authorization failed. AppPass cannot activate access until the authorization is restored.</span></div>
+<% elsif @inventory_degraded %>
+  <div class="ap-notice ap-notice--warning" role="status"><%= icon("warning-ring-16") %><span>Heroku inventory is temporarily unavailable. Showing the last saved list.</span></div>
+<% end %>
+
+<% if @requests_enabled == false %>
+  <div class="ap-notice ap-notice--warning"><%= icon("warning-ring-16") %><span>New requests are paused. Existing grants will expire as scheduled.</span></div>
+<% end %>
+
+<section class="ap-panel" aria-labelledby="directory-heading">
+  <div class="ap-panel-head">
+    <h2 id="directory-heading">App directory</h2>
+    <%= form_with url: refresh_apps_path, method: :post do %>
+      <%= action_button "Refresh", "sync-16" %>
+    <% end %>
+  </div>
+  <%= form_with url: apps_path, method: :get, class: "ap-filter ap-filter--directory", role: "search", aria: { label: "Filter apps" } do |form| %>
+    <label class="ap-field ap-search">
+      <span>App name</span>
+      <span class="ap-input-icon"><%= icon("search-16") %><%= form.search_field :q, value: params[:q], placeholder: "Search apps", autocomplete: "off" %></span>
+    </label>
+    <label class="ap-field">
+      <span>Access state</span>
+      <%= form.select :state, options_for_select([["All states", ""], ["No request", "none"], ["Pending approval", "pending"], ["Active access", "active"]], params[:state]) %>
+    </label>
+    <label class="ap-field">
+      <span>Sort by name</span>
+      <%= form.select :sort, options_for_select([["A to Z", "asc"], ["Z to A", "desc"]], params[:sort]) %>
+    </label>
+    <%= action_button "Apply filters" %>
+  <% end %>
+  <% if @apps.present? %>
+    <div class="ap-table-wrap">
+      <table class="ap-table ap-directory-table w-100" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">App</th>
+            <th scope="col" role="columnheader">Region</th>
+            <th scope="col" role="columnheader">Your access</th>
+            <th scope="col" role="columnheader"><span class="ap-visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          <% @apps.each do |app| %>
+            <% access = @app_states[app.id] %>
+            <tr role="row">
+              <th scope="row" role="rowheader" class="ap-directory-app">
+                <div class="ap-app">
+                  <span class="ap-app-icon"><%= icon(app.protected? ? "app-locked-28" : "app-28", size: 21) %></span>
+                  <div>
+                    <span class="ap-app-name"><%= app.name %></span>
+                    <% if app.protected? %><span class="ap-app-meta">Access requests are disabled for the app that operates AppPass.</span><% end %>
+                    <% if app.space.present? %><span class="ap-app-meta">Private Space <%= app.space %></span><% end %>
+                  </div>
+                </div>
+              </th>
+              <td role="cell" class="ap-directory-region">
+                <span class="ap-directory-region-label" aria-hidden="true">Region</span>
+                <span class="ap-muted"><%= app.region.presence || "—" %></span>
+              </td>
+              <td role="cell" class="ap-directory-state">
+                <% if app.protected? %>
+                  <%= status_badge("protected", label: "Protected system app") %>
+                <% elsif !app.available? %>
+                  <%= status_badge("app_deleted", label: "Unavailable") %>
+                <% elsif access %>
+                  <%= status_badge(access.status) %>
+                  <% if access.is_a?(AccessGrant) %>
+                    <div class="ap-table-detail"><%= permission_badges(access.permissions_added) %></div>
+                    <% if access.status == "active" %>
+                    <div class="ap-table-detail"><%= countdown(access.expires_at) %></div>
+                    <span class="ap-app-meta"><%= absolute_time(access.expires_at) %></span>
+                  <% end %>
+                  <% end %>
+                <% else %>
+                  <%= status_badge("no_request") %>
+                <% end %>
+              </td>
+              <td role="cell" class="ap-row-action">
+                <% if app.protected? || !app.available? %>
+                  <%= button_tag "Request access", type: "button", disabled: true, class: "ap-button ap-button--secondary" %>
+                <% elsif access %>
+                  <%= action_link "View request", request_path(access.is_a?(AccessGrant) ? access.access_request : access), "direction-right-16" %>
+                <% elsif @requests_enabled == false %>
+                  <%= button_tag "Request access", type: "button", disabled: true, class: "ap-button ap-button--secondary" %>
+                <% else %>
+                  <%= action_link "Request access", new_app_request_path(app), "add-16" %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="ap-table-footer"><%= pluralize(@apps.size, "app") %></p>
+  <% else %>
+    <%= render "empty", icon_name: "apps-16", heading: "No apps found", message: "Clear the filters or refresh the inventory to check again." %>
+  <% end %>
+</section>

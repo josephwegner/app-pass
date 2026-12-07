@@ -1,0 +1,25 @@
+<div class="ap-permission-grid">
+  <% AppPassHelper::PERMISSIONS.each do |name, details| %>
+    <% already_granted = current_permissions.include?(name) %>
+    <% next if !selectable && !requested_permissions.include?(name) %>
+    <div class="ap-permission-card<%= ' ap-permission-card--manage' if name == "manage" %>">
+      <% if selectable %>
+        <label class="ap-permission-pick">
+          <span class="ap-app-icon"><%= icon(details.fetch(:icon), size: 19) %></span>
+          <span class="ap-permission-copy"><strong><%= name.capitalize %></strong><span><%= details.fetch(:summary) %></span></span>
+          <%= check_box_tag "permissions[]", name, Array(requested_permissions).include?(name), disabled: already_granted, id: "permission-#{name}", data: { permission: name } %>
+        </label>
+      <% else %>
+        <div class="ap-permission-pick">
+          <span class="ap-app-icon"><%= icon(details.fetch(:icon), size: 19) %></span>
+          <span class="ap-permission-copy"><strong><%= name.capitalize %></strong><span><%= details.fetch(:summary) %></span></span>
+        </div>
+      <% end %>
+      <% if already_granted %><span class="ap-permission-current">Already granted</span><% end %>
+      <details>
+        <summary>What this allows</summary>
+        <p><%= details.fetch(:details) %></p>
+      </details>
+    </div>
+  <% end %>
+</div>

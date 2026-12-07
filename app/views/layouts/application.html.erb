@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title><%= content_for?(:title) ? "#{yield(:title)} · AppPass" : "AppPass" %></title>
+    <%= csrf_meta_tags %>
+    <link rel="icon" type="image/svg+xml" href="/app-pass/favicon.svg">
+    <link rel="stylesheet" href="/app-pass/purple3.min.css">
+    <link rel="stylesheet" href="/app-pass/app.css">
+    <script src="/app-pass/app.js" defer></script>
+  </head>
+  <body class="ap-body">
+    <a href="#main" class="ap-skip">Skip to content</a>
+    <header class="ap-header">
+      <div class="ap-header-inner">
+        <%= link_to(current_user ? apps_path : login_path, class: "ap-brand") do %>
+          <span class="ap-brand-mark"><%= icon("key-16") %></span>
+          <span>AppPass</span>
+        <% end %>
+        <% if current_user %>
+          <nav class="ap-nav" aria-label="Main">
+            <%= navigation_link "Apps", apps_path, active: [apps_path].include?(request.path) || request.path.start_with?("/apps/") %>
+            <%= navigation_link "My Access", my_access_path, active: request.path == my_access_path %>
+            <% if current_user.approver? || current_user.admin? %>
+              <%= navigation_link "Approvals", approvals_path, active: request.path == approvals_path %>
+              <%= navigation_link "Audit", audit_path, active: request.path == audit_path %>
+            <% end %>
+            <% if current_user.admin? %>
+              <%= navigation_link "Settings", settings_path, active: request.path == settings_path %>
+            <% end %>
+          </nav>
+          <div class="ap-account">
+            <details class="ap-account-menu">
+              <summary><span class="ap-account-icon"><%= icon("user-16") %></span><span class="ap-account-name truncate"><%= current_user.name.presence || current_user.email %></span></summary>
+              <div class="ap-account-popover">
+                <strong><%= current_user.name.presence || current_user.email %></strong>
+                <% if current_user.name.present? %><span class="ap-muted"><%= current_user.email %></span><% end %>
+                <%= form_with url: logout_path, method: :post do %>
+                  <%= action_button "Sign out" %>
+                <% end %>
+              </div>
+            </details>
+          </div>
+        <% end %>
+      </div>
+    </header>
+    <main id="main" class="ap-main">
+      <%= render "app_pass/flashes" unless controller.action_name == "new_request" %>
+      <%= yield %>
+    </main>
+  </body>
+</html>

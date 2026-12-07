@@ -1,0 +1,58 @@
+<article class="ap-grant<%= ' ap-grant--danger' if grant.status == 'revocation_failed' %>">
+  <div class="ap-grant-head">
+    <div class="ap-app">
+      <span class="ap-app-icon"><%= icon("app-28", size: 21) %></span>
+      <div>
+        <h3 class="ap-app-name"><%= grant.team_app.name %></h3>
+        <span class="ap-app-meta"><%= local_assigns[:show_requester] ? grant.user.email : "Approved by #{grant.access_request.approver&.email || "an approver"}" %></span>
+      </div>
+    </div>
+    <%= status_badge(grant.status) %>
+  </div>
+  <% if grant.status == "revocation_failed" %>
+    <div class="ap-notice ap-notice--error"><%= icon("warning-ring-16") %><span>This user may still have access. AppPass will retry revocation.</span></div>
+  <% end %>
+  <div class="ap-grant-facts">
+    <%= permission_badges(grant.permissions_added.presence || grant.access_request.requested_permissions) %>
+    <% if grant.expires_at %>
+      <span class="ap-grant-time"><%= icon("time-16") %> <%= grant.status == "active" ? countdown(grant.expires_at) : "Deadline" %> <span class="ap-muted"><%= absolute_time(grant.expires_at) %></span></span>
+    <% end %>
+  </div>
+  <div class="ap-actions">
+    <%= action_link "View request", request_path(grant.access_request), "direction-right-16" unless local_assigns[:hide_request_link] %>
+    <% if grant.status == "active" && grant.team_app.available? %>
+      <%= action_link "Open in Heroku", dashboard_url(grant.team_app), "open-16", rel: "noopener" %>
+    <% end %>
+    <% if current_user.admin? && grant.status == "revocation_failed" %>
+      <%= form_with url: retry_grant_path(grant), method: :post do %>
+        <%= action_button "Retry revocation", "sync-16", style: "danger" %>
+      <% end %>
+    <% end %>
+  </div>
+  <% if grant.status == "active" && (grant.user_id == current_user.id || current_user.approver? || current_user.admin?) %>
+    <div class="ap-grant-controls">
+      <% if grant.user_id == current_user.id && deadline_open?(grant) %>
+        <details class="ap-action-details" id="extend-grant-<%= grant.id %>">
+          <summary>Request extension</summary>
+          <%= form_with url: extend_grant_path(grant), method: :post, class: "ap-form ap-form--compact" do |form| %>
+            <p class="ap-field-hint">The current deadline stays in place until an approver grants the extension.</p>
+            <label class="ap-field"><span>Additional time</span><%= form.select :duration, AppPass.config.allowed_durations.map { |seconds| [duration_label(seconds), seconds] }, {}, required: true %></label>
+            <label class="ap-field"><span>Reason</span><%= form.text_area :reason, required: true, minlength: 20, maxlength: 500, rows: 2 %></label>
+            <label class="ap-field"><span>Reference <small>Optional</small></span><%= form.text_field :reference, maxlength: 120 %></label>
+            <div><%= action_button "Submit extension", "time-16", style: "primary" %></div>
+          <% end %>
+        </details>
+      <% end %>
+      <details class="ap-action-details ap-action-details--danger" id="revoke-grant-<%= grant.id %>">
+        <summary><%= grant.user_id == current_user.id ? "Revoke my access" : "Revoke access" %></summary>
+        <%= form_with url: revoke_grant_path(grant), method: :post, class: "ap-form ap-form--compact" do |form| %>
+          <p class="ap-field-hint">AppPass will remove the permissions recorded for this grant.</p>
+          <% if grant.user_id != current_user.id %>
+            <label class="ap-field"><span>Reason</span><%= form.text_area :reason, required: true, maxlength: 500, rows: 2 %></label>
+          <% end %>
+          <div><%= action_button "Confirm revocation", style: "danger" %></div>
+        <% end %>
+      </details>
+    </div>
+  <% end %>
+</article>

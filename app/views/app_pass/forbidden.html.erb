@@ -1,0 +1,14 @@
+<% content_for :title, "Access denied" %>
+<section class="ap-panel ap-error-page">
+  <span class="ap-empty-icon"><%= icon("lock-locked-28", size: 22) %></span>
+  <h1>Access denied</h1>
+  <% if current_user %>
+    <p>You don’t have access to this page.</p>
+    <%= action_link "Back to apps", apps_path, "nav-back-16" %>
+  <% else %>
+    <p>You authenticated successfully, but you are not a member of the Heroku team managed by this AppPass installation.</p>
+    <%= form_with url: logout_path, method: :post do %>
+      <%= action_button "Sign out" %>
+    <% end %>
+  <% end %>
+</section>

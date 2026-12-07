@@ -1,0 +1,19 @@
+# Local environment and Rails secrets
+/.env*
+!/.env.example
+/config/master.key
+/config/credentials/*.key
+
+# Local dependencies
+/.bundle/
+/vendor/bundle/
+/node_modules/
+
+# Runtime and test output
+/log/
+/tmp/
+/coverage/
+/playwright-report/
+/test-results/
+
+.DS_Store

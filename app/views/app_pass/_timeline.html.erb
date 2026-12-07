@@ -1,0 +1,21 @@
+<% if events.present? %>
+  <ol class="ap-timeline">
+    <% events.each do |event| %>
+      <% event_type = event.event_type.to_s %>
+      <li>
+        <span class="ap-timeline-point"><%= icon(event_type.end_with?("failed") ? "warning-ring-16" : "logs-16") %></span>
+        <div>
+          <h3><%= event_type.humanize %></h3>
+          <p class="ap-muted"><%= absolute_time(event.created_at) %> · <%= event.actor&.email || "AppPass worker" %></p>
+          <% if event.data.present? %>
+            <dl class="ap-event-data">
+              <% event.data.each do |key, value| %><div><dt><%= key.to_s.humanize %></dt><dd><%= audit_value(value) %></dd></div><% end %>
+            </dl>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ol>
+<% else %>
+  <%= render "empty", icon_name: "logs-16", heading: "No audit events yet" %>
+<% end %>

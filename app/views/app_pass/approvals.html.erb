@@ -1,0 +1,22 @@
+<% content_for :title, "Approvals" %>
+<section class="ap-page-head">
+  <div><p class="ap-context"><%= icon("team-16") %> <%= AppPass.config.team %></p><h1>Approvals</h1><p class="ap-intro">Review access requests and monitor temporary grants for your team.</p></div>
+  <%= action_link "Open audit log", audit_path, "logs-16" %>
+</section>
+<% failed, other_grants = Array(@active_grants).partition { |grant| grant.status == "revocation_failed" } %>
+<% if failed.any? %>
+  <section class="ap-panel ap-panel--danger" aria-labelledby="failures">
+    <div class="ap-panel-head"><h2 id="failures">Revocation failures</h2><%= status_badge("revocation_failed", label: pluralize(failed.size, "failure")) %></div>
+    <div class="ap-grant-list"><% failed.each do |grant| %><%= render "grant", grant: grant, show_requester: true %><% end %></div>
+  </section>
+<% end %>
+<%= render "request_list", section_id: "approval-queue", heading: "Pending requests", requests: @pending_requests, empty_heading: "No requests waiting for review", show_requester: true %>
+<section class="ap-panel" aria-labelledby="team-grants">
+  <div class="ap-panel-head"><h2 id="team-grants">Active grants</h2></div>
+  <% if other_grants.any? %>
+    <div class="ap-grant-list"><% other_grants.each do |grant| %><%= render "grant", grant: grant, show_requester: true %><% end %></div>
+  <% else %>
+    <%= render "empty", icon_name: "time-16", heading: "No active grants" %>
+  <% end %>
+</section>
+<%= render "request_list", section_id: "recently-completed", heading: "Recently completed", requests: @recent_requests, empty_heading: "No completed requests", show_requester: true %>

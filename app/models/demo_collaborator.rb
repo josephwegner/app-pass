@@ -1,0 +1,2 @@
+class DemoCollaborator < ApplicationRecord
+end

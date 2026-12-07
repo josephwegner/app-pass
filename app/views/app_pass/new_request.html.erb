@@ -1,0 +1,68 @@
+<% content_for :title, "Request access" %>
+<% draft = params.permit(:duration, :reason, :reference, permissions: []) %>
+<section class="ap-page-head ap-dialog-context" aria-hidden="true">
+  <div><p class="ap-context"><%= icon("team-16") %> <%= AppPass.config.team %></p><h1>Apps</h1></div>
+</section>
+
+<dialog class="ap-drawer" aria-labelledby="request-access-heading" data-drawer data-return="<%= apps_path %>" open>
+  <div class="ap-drawer-head">
+    <div>
+      <p class="ap-context"><%= icon("apps-16") %> <span class="ap-mono"><%= @app.name %></span></p>
+      <h1 id="request-access-heading" tabindex="-1" data-drawer-title>Request access</h1>
+    </div>
+    <%= action_link "Close", apps_path, "remove-mark-16", aria: { label: "Close request form" } %>
+  </div>
+  <div class="ap-drawer-body">
+    <%= render "flashes" %>
+    <div class="ap-compact-facts">
+      <div><strong>Current Heroku permissions</strong><%= Array(@current_permissions).present? ? permission_badges(@current_permissions) : "None" %></div>
+      <% if @grant.present? %><div><strong>Temporary permissions</strong><%= permission_badges(@grant.permissions_added) %></div><% end %>
+    </div>
+    <% if @request || @grant %>
+      <div class="ap-notice"><%= icon("info-ring-16") %><span>There is already an open request or grant for this app.</span></div>
+      <%= action_link "View existing request", request_path(@request || @grant.access_request), "direction-right-16" %>
+    <% elsif @requests_enabled == false %>
+      <div class="ap-notice ap-notice--warning"><%= icon("warning-ring-16") %><span>New requests are paused.</span></div>
+    <% elsif (AppPass::PERMISSIONS - Array(@current_permissions)).empty? %>
+      <div class="ap-notice"><%= icon("check-16") %><span>You already have Deploy, Operate, and Manage access to this app.</span></div>
+    <% else %>
+      <%= form_with url: app_requests_path(@app), method: :post, class: "ap-form", data: { request_form: true } do |form| %>
+        <fieldset class="ap-fieldset">
+          <legend>Requested permissions</legend>
+          <p class="ap-field-hint">Select one or more permissions you don’t already have.</p>
+          <%= render "permission_cards", current_permissions: Array(@current_permissions), requested_permissions: Array(draft[:permissions]), selectable: true %>
+        </fieldset>
+        <%= render "manage_warning", dynamic: true %>
+        <div class="ap-field-grid">
+          <label class="ap-field">
+            <span>Duration</span>
+            <%= form.select :duration, options_for_select(AppPass.config.allowed_durations.map { |seconds| [duration_label(seconds), seconds] }, draft[:duration]), { prompt: "Select duration" }, required: true, data: { request_duration: true } %>
+          </label>
+          <label class="ap-field">
+            <span>Reference <small>Optional</small></span>
+            <%= form.text_field :reference, value: draft[:reference], maxlength: 120, placeholder: "Example: INC-1234", data: { request_reference: true } %>
+          </label>
+        </div>
+        <label class="ap-field">
+          <span>Reason</span>
+          <%= form.text_area :reason, value: draft[:reason], required: true, minlength: 20, maxlength: 500, rows: 3, placeholder: "What work requires these permissions?", aria: { describedby: "request-reason-hint" }, data: { request_reason: true } %>
+          <small id="request-reason-hint">20–500 characters. The approver will see your reason.</small>
+        </label>
+        <section class="ap-request-summary" aria-labelledby="summary-heading">
+          <h2 id="summary-heading">Request summary</h2>
+          <dl class="ap-facts">
+            <div><dt>App</dt><dd class="ap-mono"><%= @app.name %></dd></div>
+            <div><dt>Permissions</dt><dd data-summary-permissions><%= Array(draft[:permissions]).map { |value| value.to_s.capitalize }.join(", ").presence || "Choose permissions" %></dd></div>
+            <div><dt>Duration</dt><dd data-summary-duration><%= draft[:duration].present? ? "#{duration_label(draft[:duration])} after activation" : "Choose a duration" %></dd></div>
+            <div><dt>Reason</dt><dd class="ap-wrap" data-summary-reason><%= draft[:reason].presence || "Add a reason" %></dd></div>
+            <div><dt>Reference</dt><dd class="ap-mono ap-wrap" data-summary-reference><%= draft[:reference].presence || "—" %></dd></div>
+          </dl>
+        </section>
+        <div class="ap-actions ap-form-footer">
+          <%= action_button "Request access", "add-16", style: "primary" %>
+          <%= action_link "Cancel", apps_path %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+</dialog>

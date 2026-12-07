@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bin/rails db:prepare
+bin/worker &
+worker_pid=$!
+trap 'kill "$worker_pid" 2>/dev/null || true; wait "$worker_pid" 2>/dev/null || true' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+port="${PORT:-3000}"
+bin/rails server -b 127.0.0.1 -p "$port" -P "tmp/pids/server-$port.pid" &
+web_pid=$!
+trap 'kill "$web_pid" "$worker_pid" 2>/dev/null || true; wait "$web_pid" "$worker_pid" 2>/dev/null || true' EXIT
+wait "$web_pid"

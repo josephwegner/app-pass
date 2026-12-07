@@ -1,0 +1,31 @@
+<section class="ap-panel" aria-labelledby="<%= section_id %>">
+  <div class="ap-panel-head"><h2 id="<%= section_id %>"><%= heading %></h2></div>
+  <% if requests.present? %>
+    <div class="ap-table-wrap">
+      <table class="ap-table w-100">
+        <thead><tr><th scope="col">App</th><% if local_assigns[:show_requester] %><th scope="col">Requester</th><% end %><th scope="col">Requested access</th><th scope="col">Status</th><th scope="col"><span class="ap-visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+          <% requests.each do |item| %>
+            <tr>
+              <th scope="row">
+                <span class="ap-app-name"><%= item.team_app.name %></span>
+                <span class="ap-app-meta"><%= item.kind == "extension" ? "Extension" : "Access request" %> · <%= absolute_time(item.created_at) %></span>
+              </th>
+              <% if local_assigns[:show_requester] %><td><strong><%= item.requester.name.presence || item.requester.email %></strong><span class="ap-app-meta"><%= item.requester.email if item.requester.name.present? %></span></td><% end %>
+              <td><%= permission_badges(item.requested_permissions) %><span class="ap-app-meta"><%= duration_label(item.requested_duration_seconds) %></span></td>
+              <td>
+                <%= status_badge(item.status) %>
+                <% if item.status == "approved" && item.access_grant %>
+                  <div class="ap-table-detail"><%= status_badge(item.access_grant.status) %></div>
+                <% end %>
+              </td>
+              <td class="ap-row-action"><%= action_link item.status == "pending" && local_assigns[:show_requester] ? "Review" : "View request", request_path(item), "direction-right-16" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <%= render "empty", icon_name: "pending-16", heading: empty_heading %>
+  <% end %>
+</section>

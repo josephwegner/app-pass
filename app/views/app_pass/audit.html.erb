@@ -1,0 +1,45 @@
+<% content_for :title, "Audit" %>
+<section class="ap-page-head">
+  <div><p class="ap-context"><%= icon("team-16") %> <%= AppPass.config.team %></p><h1>Audit</h1><p class="ap-intro">Search requests, access changes, and verification results.</p></div>
+</section>
+<section class="ap-panel" aria-labelledby="audit-heading">
+  <div class="ap-panel-head"><h2 id="audit-heading">Audit events</h2></div>
+  <%= form_with url: audit_path, method: :get, class: "ap-filter ap-filter--audit", role: "search", aria: { label: "Filter audit events" } do |form| %>
+    <label class="ap-field"><span>Search</span><%= form.search_field :q, value: params[:q], placeholder: "Event type" %></label>
+    <label class="ap-field"><span>Requester</span><%= form.search_field :user, value: params[:user] %></label>
+    <label class="ap-field"><span>App</span><%= form.search_field :app, value: params[:app] %></label>
+    <label class="ap-field"><span>Permission</span><%= form.select :permission, options_for_select([["All permissions", ""]] + AppPassHelper::PERMISSIONS.keys.map { |name| [name.capitalize, name] }, params[:permission]) %></label>
+    <label class="ap-field"><span>Status</span><%= form.select :status, options_for_select([["All statuses", ""]] + %w[pending approved denied cancelled activation_failed fulfilled].map { |status| [status_label(status), status] }, params[:status]) %></label>
+    <label class="ap-field"><span>Approver</span><%= form.search_field :approver, value: params[:approver] %></label>
+    <label class="ap-field"><span>From</span><%= form.date_field :from, value: params[:from] %></label>
+    <label class="ap-field"><span>To</span><%= form.date_field :to, value: params[:to] %></label>
+    <label class="ap-field"><span>Reference</span><%= form.search_field :reference, value: params[:reference] %></label>
+    <div class="ap-actions"><%= action_button "Apply filters" %><%= action_link "Clear", audit_path, style: "text" %></div>
+  <% end %>
+  <% if @audit_events.present? %>
+    <div class="ap-table-wrap">
+      <table class="ap-table w-100">
+        <thead><tr><th scope="col">Occurred</th><th scope="col">Event</th><th scope="col">App / requester</th><th scope="col">Reference</th><th scope="col">Actor</th></tr></thead>
+        <tbody>
+          <% @audit_events.each do |event| %>
+            <tr>
+              <td><%= absolute_time(event.created_at) %></td>
+              <th scope="row">
+                <% if event.access_request %><%= link_to event.event_type.humanize, request_path(event.access_request) %><% else %><%= event.event_type.humanize %><% end %>
+                <% if event.data.present? %>
+                  <details class="ap-audit-detail"><summary>Event details</summary><dl class="ap-event-data"><% event.data.except("reference").each do |key, value| %><div><dt><%= key.to_s.humanize %></dt><dd><%= audit_value(value) %></dd></div><% end %></dl></details>
+                <% end %>
+              </th>
+              <td><span class="ap-app-name"><%= event.team_app&.name || "—" %></span><span class="ap-app-meta"><%= event.access_request&.requester&.email %></span></td>
+              <td class="ap-mono"><%= event.access_request&.reference.presence || "—" %></td>
+              <td><%= event.actor&.email || "AppPass worker" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="ap-table-footer"><%= pluralize(@audit_events.size, "event") %></p>
+  <% else %>
+    <%= render "empty", icon_name: "logs-16", heading: "No matching audit events", message: "Change the filters to broaden your search." %>
+  <% end %>
+</section>

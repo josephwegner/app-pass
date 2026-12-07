@@ -1,0 +1,6 @@
+<% flash.each do |type, message| %>
+  <% next unless message.is_a?(String) %>
+  <div class="ap-notice ap-notice--<%= type.to_s == "notice" ? "success" : "error" %>" role="<%= type.to_s == "notice" ? "status" : "alert" %>">
+    <%= icon(type.to_s == "notice" ? "check-16" : "warning-ring-16") %><span><%= message %></span>
+  </div>
+<% end %>

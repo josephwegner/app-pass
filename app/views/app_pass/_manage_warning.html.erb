@@ -1,0 +1,4 @@
+<div class="ap-notice ap-notice--warning" <%= "data-manage-warning" if local_assigns[:dynamic] %>>
+  <%= icon("warning-ring-16") %>
+  <div><strong>Manage access can make permanent changes</strong><p><%= AppPassHelper::MANAGE_WARNING %></p></div>
+</div>
